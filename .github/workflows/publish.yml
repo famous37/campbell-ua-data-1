@@ -30,14 +30,14 @@ jobs:
         run: |
           gdown 'https://drive.google.com/uc?id=1XzYrp6MWypiNdZle05SnE7Q3lpWrsYt8' -O /tmp/campbell.pdf
           echo 'f415c7960534c73e2730a88c5ce54c7ec30a084bf6371108038cd1c1d52babfa  /tmp/campbell.pdf' | sha256sum --check
-          gdown 'https://drive.google.com/uc?id=15jMkjWfvkQCR7PoKfr3MGUuqtN7btnAR' -O /tmp/design.patch.gz
-          echo 'c9bff0df8d1933246e11df842bd4b95a7469947edab277e52f03bb04268264f1  /tmp/design.patch.gz' | sha256sum --check
+          gdown 'https://drive.google.com/uc?id=1RU4E-RlV9PnC0grh8hy2BT-7ggYhgImQ' -O /tmp/design.patch.gz
+          echo 'a9ee0eb38627634aef58a5f788606eebc0f154feb5faf5718aefdfd6b19535b2  /tmp/design.patch.gz' | sha256sum --check
           gzip -dc /tmp/design.patch.gz >> /tmp/campbell.pdf
-          echo '1708cd56c74cc47e902d2bc10acb0ac0bd6a659528e65b3a6cd4c91fbaed0198  /tmp/campbell.pdf' | sha256sum --check
+          echo '5f8f64cf6c2afd20ebeb8d2fe9615479da1ee059b5428c9e25a9b12caae85695  /tmp/campbell.pdf' | sha256sum --check
       - name: Generate native chunks and search index
         env:
           PART_ID: "1"
-          SOURCE_SHA256: 1708cd56c74cc47e902d2bc10acb0ac0bd6a659528e65b3a6cd4c91fbaed0198
+          SOURCE_SHA256: 5f8f64cf6c2afd20ebeb8d2fe9615479da1ee059b5428c9e25a9b12caae85695
         run: python build_online.py /tmp/campbell.pdf dist
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -58,7 +58,7 @@ jobs:
               try:
                   with urllib.request.urlopen(url+'?transition='+str(time.time_ns()),timeout=20) as f:
                       body=f.read()
-                  if b'verifiedLength' in body and b'1708cd56c74cc47e902d2bc10acb0ac0bd6a659528e65b3a6cd4c91fbaed0198' in body:
+                  if b'verifiedLength' in body and b'5f8f64cf6c2afd20ebeb8d2fe9615479da1ee059b5428c9e25a9b12caae85695' in body:
                       print('Transition reader verified; safe to deploy',flush=True)
                       break
               except Exception as e: print('Waiting:',e,flush=True)
