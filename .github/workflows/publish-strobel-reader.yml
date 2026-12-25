@@ -1,0 +1,79 @@
+name: Publish Strobel medical reader
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-strobel-reader.yml']
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+concurrency:
+  group: campbell-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 57e10f1945d939f93beddfc37e98555ed0c257d5
+          path: native
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 51666656139
+          name: github-pages
+          path: archive
+      - name: Restore latest existing website unchanged
+        run: |
+          mkdir dist
+          tar -xf archive/artifact.tar -C dist
+          find dist -type f -print0 | sort -z | xargs -0 sha256sum >/tmp/baseline.sha256
+      - name: Verify and integrate Strobel native assets
+        run: |
+          python library/strobel_publish.py
+          sha256sum --check --quiet /tmp/baseline.sha256
+          du -sb dist
+          test "$(du -sb dist | cut -f1)" -lt 980000000
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          bs=json.load(open('library/books.json'))
+          bs.append(dict(slug='strobel',pages=1079,cp=3,sha='5814ecb4e014774bf9999a6ccb7df23265adbacad9f433a283b2a80310150c67'))
+          for b in bs:
+              a=json.load(open(Path('dist')/b['slug']/'assets-index.json'))
+              assert a['source_sha256']==b['sha'] and a['pages']==b['pages']
+          Path('/tmp/strobel-books.json').write_text(json.dumps(bs))
+          PY
+      - name: Test real reader controls on mobile and desktop
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python -m http.server 8124 --directory dist > /tmp/reader-test.log 2>&1 &
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('library/test_readers.py').read_text()
+          p=p.replace("goto(N);p.locator('#prev').click();check(N-1)", "goto(N);p.keyboard.press('Escape');p.locator('#prev').wait_for(state='visible');p.locator('#prev').click();check(N-1)")
+          Path('/tmp/test_strobel_readers.py').write_text(p)
+          PY
+          python /tmp/test_strobel_readers.py http://127.0.0.1:8124 /tmp/strobel-books.json
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
