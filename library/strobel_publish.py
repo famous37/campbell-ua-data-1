@@ -3,11 +3,7 @@ from pathlib import Path
 root=Path('dist')
 target=root/'strobel'
 assert not target.exists()
-with zipfile.ZipFile('strobel-native.zip') as z:
-    for n in z.namelist():
-        p=Path(n)
-        assert p.parts[0]=='strobel' and not p.is_absolute() and '..' not in p.parts
-    z.extractall(root)
+shutil.copytree(Path('native')/'strobel',target)
 def digest(p):
     with p.open('rb') as f: return hashlib.file_digest(f,'sha256').hexdigest()
 def dump(p,obj): p.write_text(json.dumps(obj,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
