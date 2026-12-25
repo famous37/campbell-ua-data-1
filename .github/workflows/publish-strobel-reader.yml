@@ -1,4 +1,4 @@
-name: Publish Strobel medical reader
+name: Publish polished Strobel medical reader
 on:
   workflow_dispatch:
   push:
@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: 57e10f1945d939f93beddfc37e98555ed0c257d5
+          ref: d59475c9584c0c3bbab49ce7a8de5ca5e8c1ea61
           path: native
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -29,17 +29,38 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: 51666656139
+          run-id: 51738274496
           name: github-pages
           path: archive
       - name: Restore latest existing website unchanged
         run: |
           mkdir dist
           tar -xf archive/artifact.tar -C dist
-          find dist -type f -print0 | sort -z | xargs -0 sha256sum >/tmp/baseline.sha256
+          find dist -type f ! -path 'dist/strobel/*' -print0 | sort -z | xargs -0 sha256sum >/tmp/baseline.sha256
       - name: Verify and integrate Strobel native assets
         run: |
-          python library/strobel_publish.py
+          mv dist/strobel /tmp/old-strobel
+          cp -a native/strobel dist/strobel
+          python - <<'PY'
+          import json, hashlib, shutil
+          from pathlib import Path
+          target=Path('dist/strobel'); old=Path('/tmp/old-strobel')
+          def digest(p): return hashlib.file_digest(p.open('rb'),'sha256').hexdigest()
+          def dump(p,obj): p.write_text(json.dumps(obj,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
+          idx=json.loads((target/'assets-index.json').read_text())
+          assert (idx['source_sha256'],idx['pages'],idx['bookmarks'],idx['internal_links'])==('1f71f581087ef870a89c6bc4cd28a55a432cf39ac169cf207fc0f05ed9fe3d40',1079,576,4238)
+          for f in idx['files']:
+              p=target/f['path']; assert p.stat().st_size==f['bytes'] and digest(p)==f['sha256'],p
+          for f in ['ao/index.html','ao/reader-native.js','ao/chunk-engine.js','ao/style.css','index.html','robots.txt']:
+              shutil.copy2(old/f,target/f)
+          chunks=json.loads((target/'ao/chunks.json').read_text())
+          chunks['assets']=json.loads((old/'ao/chunks.json').read_text())['assets']
+          assert chunks['pages']==1079 and len(chunks['chunks'])==45
+          dump(target/'ao/chunks.json',chunks)
+          idx['files']=[dict(path=str(p.relative_to(target)),bytes=p.stat().st_size,sha256=digest(p)) for p in sorted(target.rglob('*')) if p.is_file() and p.name!='assets-index.json']
+          dump(target/'assets-index.json',idx)
+          print('STROBEL POLISHED PASS',idx['pages'],idx['bookmarks'],idx['internal_links'])
+          PY
           sha256sum --check --quiet /tmp/baseline.sha256
           du -sb dist
           test "$(du -sb dist | cut -f1)" -lt 980000000
@@ -47,7 +68,7 @@ jobs:
           from pathlib import Path
           import json
           bs=json.load(open('library/books.json'))
-          bs.append(dict(slug='strobel',pages=1079,cp=3,sha='5814ecb4e014774bf9999a6ccb7df23265adbacad9f433a283b2a80310150c67'))
+          bs.append(dict(slug='strobel',pages=1079,cp=3,sha='1f71f581087ef870a89c6bc4cd28a55a432cf39ac169cf207fc0f05ed9fe3d40'))
           for b in bs:
               a=json.load(open(Path('dist')/b['slug']/'assets-index.json'))
               assert a['source_sha256']==b['sha'] and a['pages']==b['pages']
