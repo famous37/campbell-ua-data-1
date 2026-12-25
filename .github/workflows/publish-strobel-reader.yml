@@ -29,7 +29,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: 51738274496
+          run-id: 51741917509
           name: github-pages
           path: archive
       - name: Restore latest existing website unchanged
@@ -57,6 +57,27 @@ jobs:
           chunks['assets']=json.loads((old/'ao/chunks.json').read_text())['assets']
           assert chunks['pages']==1079 and len(chunks['chunks'])==45
           dump(target/'ao/chunks.json',chunks)
+          # Normalize only known residual invisible OCR in the running bibliography headings.
+          cases={"1006":"101610 16   Літератураllefenulc","1007":"RefenmcesЛітература 1017","1014":"1024   Літератураllefenulc","1016":"1026   Література;fenla","1018":"1028   Літератураllefenulc","1019":"RefenmcesЛітература 1029","1020":"1030   Літератураllefenulc","1024":"1034   Літератураllefenulc","1025":"RefenmcesЛітература 1035","1028":"1038103 8   Літератураllefenulc","1032":"1042   Літератураllefenulc","1034":"1044   Літератураllefenulc","1036":"1046   Літератураllefenulc","1037":"RefenmcesЛітература 1047104 7"}
+          fixed=set()
+          for start in (985,1009,1033):
+              p=target/'text'/f'{start:05}.json'
+              data=json.loads(p.read_text())
+              for i,s in enumerate(data['texts']):
+                  n=start+i
+                  if str(n) not in cases: continue
+                  head,sep,body=s.partition('\n')
+                  assert sep and head.strip()==cases[str(n)], (n,head)
+                  clean=f'{n+10}   Література' if n%2==0 else f'Література   {n+10}'
+                  data['texts'][i]=clean+sep+body
+                  assert data['texts'][i].partition('\n')[2]==body
+                  fixed.add(n)
+              dump(p,data)
+          assert fixed=={int(n) for n in cases}, fixed
+          # Guarantee the present visual PDF chunks are byte-identical to the verified prior deployment.
+          for p in (target/'chunks').glob('*.pdf'):
+              assert digest(p)==digest(old/'chunks'/p.name), p
+          print('14 bibliography running headings normalized; all PDF chunks unchanged')
           idx['files']=[dict(path=str(p.relative_to(target)),bytes=p.stat().st_size,sha256=digest(p)) for p in sorted(target.rglob('*')) if p.is_file() and p.name!='assets-index.json']
           dump(target/'assets-index.json',idx)
           print('STROBEL POLISHED PASS',idx['pages'],idx['bookmarks'],idx['internal_links'])
