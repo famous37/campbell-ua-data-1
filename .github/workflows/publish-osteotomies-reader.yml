@@ -1,0 +1,120 @@
+name: Publish Osteotomies browser edition
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-osteotomies-reader.yml']
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+concurrency:
+  group: campbell-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 5cb709692f0ae5ec8ca92b0ded646ced7375c3e2
+          path: native
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51747412958
+          name: github-pages
+          path: baseline
+      - name: Reconstruct existing website, preserving all previous readers
+        run: |
+          set -euo pipefail
+          mkdir dist
+          tar -xf baseline/artifact.tar -C dist
+          test ! -e dist/osteotomies
+          (cd dist; find . -type f -print0 | sort -z | xargs -0 sha256sum) > /tmp/original-site.sha256
+          cat native/packs/osteotomies/part-*.bin > osteotomies-reader.zip
+          echo '285d9df6c2bdf12ed271a9524e55c5f752576d33aaa1c116bd341ee080ebf1d7  osteotomies-reader.zip' | sha256sum --check
+          python - <<'PY'
+          import zipfile,pathlib,json,hashlib
+          def sha(path): return hashlib.file_digest(path.open('rb'),'sha256').hexdigest()
+          with zipfile.ZipFile('osteotomies-reader.zip') as z:
+              assert z.testzip() is None
+              assert all(n.startswith('osteotomies/') and '..' not in pathlib.PurePosixPath(n).parts for n in z.namelist())
+              z.extractall('dist')
+          root=pathlib.Path('dist/osteotomies')
+          idx=json.loads((root/'assets-index.json').read_text())
+          assert (idx['source_sha256'],idx['pages'],idx['bookmarks'],idx['internal_links'])==('5680bfaad7e2d5969b94d7878a13ed07c1afe0c9ac0d590c7b74663a04732ed5',722,143,492)
+          for entry in idx['files']:
+              p=root/entry['path']; assert p.stat().st_size==entry['bytes'] and sha(p)==entry['sha256'],p
+          m=json.loads((root/'ao/manifest.json').read_text())
+          c=json.loads((root/'ao/chunks.json').read_text())
+          assert len(m['pages'])==c['pages']==722 and len(m['toc'])==143
+          assert len(c['chunks'])==23 and sum(p['links'] for p in m['pages'])==492
+          i=1
+          for chunk in c['chunks']:
+              assert chunk['first']==i
+              i=chunk['last']+1
+          assert i==723
+          assert (pathlib.Path('dist/_reader_pdfjs/build/pdf.mjs')).is_file()
+          print('Verified all', len(idx['files']), 'native reader assets and source identity')
+          PY
+          (cd dist; sha256sum --check --quiet /tmp/original-site.sha256)
+          echo "Unchanged previously deployed files: $(wc -l </tmp/original-site.sha256)"
+          size=$(du -sb dist | cut -f1)
+          echo "Pages bytes: $size"
+          test "$size" -lt 998000000
+      - name: Test production reader on mobile and desktop before publishing
+        run: |
+          set -e
+          pip install playwright -q
+          playwright install --with-deps chromium >/dev/null
+          sed "s@executable_path='/usr/bin/chromium' if __import__('os').path.exists('/usr/bin/chromium') else None,@@" native/packs/osteotomies/test-reader.py > /tmp/test-reader.py
+          python -m http.server 8124 --directory dist >/tmp/reader-http.log 2>&1 &
+          python /tmp/test-reader.py http://127.0.0.1:8124
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+  verify-live:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 5cb709692f0ae5ec8ca92b0ded646ced7375c3e2
+          path: native
+          persist-credentials: false
+      - name: Confirm live source identity, all reading controls and both viewports
+        run: |
+          set -euo pipefail
+          pip install playwright -q
+          playwright install --with-deps chromium >/dev/null
+          python - <<'PY'
+          import json,time,urllib.request
+          u='https://famous37.github.io/campbell-ua-data-1/osteotomies/ao/manifest.json'
+          for i in range(40):
+              try:
+                  r=urllib.request.urlopen(u+'?v='+str(time.time()),timeout=20)
+                  m=json.load(r)
+                  assert m['source_sha256']=='5680bfaad7e2d5969b94d7878a13ed07c1afe0c9ac0d590c7b74663a04732ed5'
+                  assert len(m['pages'])==722
+                  print('LIVE SOURCE MATCH',flush=True)
+                  break
+              except Exception:
+                  if i==39: raise
+                  time.sleep(5)
+          PY
+          sed "s@executable_path='/usr/bin/chromium' if __import__('os').path.exists('/usr/bin/chromium') else None,@@" native/packs/osteotomies/test-reader.py > /tmp/test-reader.py
+          python /tmp/test-reader.py https://famous37.github.io/campbell-ua-data-1
