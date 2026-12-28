@@ -1,0 +1,22 @@
+[
+  {
+    "path": "burn/ao/manifest.json",
+    "bytes": 57793,
+    "sha256": "daa95aa11ddff8fbb42d8ad264aa7fb723915271a869bc6673cd2a4ee09a42b1"
+  },
+  {
+    "path": "burn/assets-index.json",
+    "bytes": 95506,
+    "sha256": "4d6e246d55057d7354d156946f662a23949d1b9f4a31d9f37b54963e795019c6"
+  },
+  {
+    "path": "burn/ao/chunks.json",
+    "bytes": 1647,
+    "sha256": "12f2e28a65024c4bc449b6b299437719a5f999dc027561d7eedce7ac4629d208"
+  },
+  {
+    "path": "burn/ao/index.html",
+    "bytes": 17646,
+    "sha256": "c6a475a7f646f1e2a49f1274599e19f04f1e9f3d5ea15e9af0dbe7b6e6e49361"
+  }
+]
