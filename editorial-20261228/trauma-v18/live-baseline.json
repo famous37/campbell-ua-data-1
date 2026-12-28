@@ -1,0 +1,42 @@
+[
+  {
+    "path": "trauma/ao/manifest.json",
+    "bytes": 42185,
+    "sha256": "9cf33b8f6582ed7e532a34c68917b10e350e02ec1282519d38da6c3b22cab500"
+  },
+  {
+    "path": "trauma/assets-index.json",
+    "bytes": 88677,
+    "sha256": "da9e446a95850d4900bb840933d1da326d0c53d8a0bb4fc466a4afe5b39aa612"
+  },
+  {
+    "path": "trauma/ao/chunks.json",
+    "bytes": 1371,
+    "sha256": "719ef899fced71d212f7dfa0f1c8342e5a9bbafc286e2ed8dfa2fd023d775622"
+  },
+  {
+    "path": "trauma/ao/index.html",
+    "bytes": 17621,
+    "sha256": "aad11bd69d35d61fc224fa94fd9b7bf8b6832da1536251ee3397c65a5f4dfa3d"
+  },
+  {
+    "path": "trauma/ao/reader-native.js",
+    "bytes": 55529,
+    "sha256": "7d0780a814797228045e132a13bea99b158d0e3399ad57ed3b674ae85044b8fc"
+  },
+  {
+    "path": "trauma/ao/chunk-engine.js",
+    "bytes": 6302,
+    "sha256": "da2ec4da1ee9f7ec70d4a2a664196167147d8b21c997129f0873529cdb2d9ce5"
+  },
+  {
+    "path": "trauma/ao/style.css",
+    "bytes": 37985,
+    "sha256": "bc78d2911633d5b937588394c8109a3fcc3cac947a76597ce760830fbee740a8"
+  },
+  {
+    "path": "trauma/index.html",
+    "bytes": 364,
+    "sha256": "b9555b479242d6f1c5ebf385f303430af9b849a5b3d646879eabb8b980cfee45"
+  }
+]
